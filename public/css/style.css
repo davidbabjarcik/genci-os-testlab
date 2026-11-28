@@ -164,7 +164,12 @@ input[type="text"]:focus, select:focus { outline: none; border-color: var(--prim
 .vz-table tr:last-child td { border-bottom: none; }
 .vz-rest { color: var(--text); }
 .vz-ans { width: 32%; font-family: ui-monospace, Consolas, monospace; color: var(--secondary); word-break: break-word; }
-.vz-table tr.is-known td { opacity: .55; }
+.vz-table tr.is-known td:not(.vz-known) { opacity: .55; }
+.vz-table td.vz-known { width: 1%; white-space: nowrap; text-align: right; padding: 4px 12px 4px 0; vertical-align: middle; }
+.vz-kb { padding: 4px 10px; font-size: 0.82rem; min-height: 36px; }
+.vzor.all-known { border-color: var(--secondary); background: rgba(22, 163, 74, 0.10); }
+.vzor.all-known summary { color: var(--secondary); }
+.vzor.all-known .vz-count { background: rgba(22, 163, 74, 0.18); color: var(--secondary); }
 .vz-src { font-size: 0.8em; }
 .vz-rest-title { margin: 28px 0 12px; color: var(--muted); font-size: 1rem; }
 .vz-code { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }

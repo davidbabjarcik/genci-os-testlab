@@ -21,6 +21,9 @@ function vzorText(q) {
 
 const vzorNorm = (w) => stripDiacritics(w.toLowerCase()).replace(/[^\w|<>=!()]/g, '');
 
+// id otázky v riadku → id všetkých jej znení (pre ✅ Viem)
+let vzoryIds = {};
+
 function vzoryGroups(scopeId, needle) {
   const scope = allScopes().find(s => s.id === scopeId) || SCOPES[0];
   // 🤖 AI otázky (copymaster, Unix1, praktické IPC) sem nepatria – len otázky z pretestov a gencisearch
@@ -55,15 +58,16 @@ function vzoryGroups(scopeId, needle) {
     const first = items[0].words;
     while (n < first.length && items.every(it => it.words.length > n + 1 && vzorNorm(it.words[n]) === vzorNorm(first[n]))) n++;
     const stem = first.slice(0, n).join(' ');
-    const seen = new Set();
+    const seen = new Map();
     const rows = [];
     for (const it of items) {
       const rest = it.words.slice(n).join(' ');
-      // rovnaká otázka v inom znení (napr. bez diakritiky) – stačí raz
+      // rovnaká otázka v inom znení (napr. bez diakritiky) – stačí raz, ✅ Viem sa označí pri všetkých zneniach
       const k = it.words.slice(n, n + 6).map(vzorNorm).join(' ') + '→' + vzorNorm(it.q.answer);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      rows.push({ rest, q: it.q });
+      if (seen.has(k)) { seen.get(k).ids.push(it.q.id); continue; }
+      const row = { rest, q: it.q, ids: [it.q.id] };
+      seen.set(k, row);
+      rows.push(row);
     }
     rows.sort((a, b) => a.rest.localeCompare(b.rest, 'sk'));
     if (rows.length < 2 || (rows.length < VZORY_MIN && n < VZORY_PAIR_WORDS)) continue;
@@ -74,17 +78,18 @@ function vzoryGroups(scopeId, needle) {
 
   // otázky bez vzoru: vety, ktoré nemajú skupinu, a zvlášť praktické úlohy (výpočty, ukážky kódu)
   const once = (list) => {
-    const seen = new Set();
+    const seen = new Map();
     return list.filter(q => {
       const k = vzorNorm(vzorText(q)) + '→' + vzorNorm(q.answer);
-      if (seen.has(k)) return false;
-      seen.add(k);
+      if (seen.has(k)) { seen.get(k).push(q.id); return false; }
+      seen.set(k, vzoryIds[q.id] = [q.id]);
       return true;
     });
   };
   const sortText = (a, b) => vzorText(a).localeCompare(vzorText(b), 'sk');
   let singles = once(inScope.filter(q => isVeta(q) && !grouped.has(q.id))).sort(sortText);
   let prax = once(inScope.filter(q => !isVeta(q))).sort(sortText);
+  groups.forEach(g => g.rows.forEach(r => vzoryIds[r.q.id] = r.ids));
 
   if (!needle) return { groups, singles, prax };
   const nd = stripDiacritics(needle.toLowerCase());
@@ -111,30 +116,57 @@ function renderVzory() {
   const total = groups.reduce((s, g) => s + g.rows.length, 0);
   $('vzoryInfo').innerText = `${groups.length} vzorov · ${total} otázok vo vzoroch · ${singles.length + prax.length} bez vzoru`;
   const mark = (q) => sourceOf(q) === 'out' ? ' <span class="vz-src" title="nebola v preteste">📚</span>' : '';
-  const known = (q) => isKnown(q.id) ? ' class="is-known"' : '';
+  const rowKnown = (q) => (vzoryIds[q.id] || [q.id]).every(isKnown);
+  const tr = (q, restHtml, ansHtml, cls = '') => {
+    const k = rowKnown(q);
+    return `<tr data-id="${q.id}"${k ? ' class="is-known"' : ''}>
+      <td class="vz-rest${cls}">${restHtml}</td>
+      <td class="vz-ans">${ansHtml}</td>
+      <td class="vz-known"><button type="button" class="known-btn vz-kb${k ? ' on' : ''}" title="Označ, či túto otázku už vieš" onclick="vzoryKnownClick(this)">${k ? '✅' : '☐'} Viem</button></td>
+    </tr>`;
+  };
+  const summary = (title, list) => {
+    const n = list.filter(rowKnown).length;
+    return `<summary><span class="vz-stem">${title}</span><span class="tag vz-count">${n ? `✅ ${n}/` : ''}${list.length}</span></summary>`;
+  };
+  const allKnown = (list) => list.length && list.every(rowKnown) ? ' all-known' : '';
   // otázky bez vzoru: celý text otázky (aj s ukážkou kódu) a odpoveď
   const listSection = (title, list, mono) => list.length ? `
-    <details class="card vzor vzor-rest"${needle ? ' open' : ''}>
-      <summary><span class="vz-stem">${title}</span><span class="tag">${list.length}</span></summary>
+    <details class="card vzor vzor-rest${allKnown(list)}"${needle ? ' open' : ''}>
+      ${summary(title, list)}
       <table class="vz-table">
-        ${list.map(q => `<tr${known(q)}>
-          <td class="vz-rest${mono && /\n/.test(q.q) ? ' vz-code' : ''}">${esc(mono ? q.q : vzorText(q))}</td>
-          <td class="vz-ans"><b>${esc(q.answer)}</b>${mark(q)}</td>
-        </tr>`).join('')}
+        ${list.map(q => tr(q, esc(mono ? q.q : vzorText(q)), `<b>${esc(q.answer)}</b>${mark(q)}`,
+          mono && /\n/.test(q.q) ? ' vz-code' : '')).join('')}
       </table>
     </details>` : '';
   const rest = listSection('📄 Ostatné otázky – bez vzoru', singles, false) +
     listSection('🧮 Praktické úlohy – výpočty a ukážky kódu', prax, true);
   $('vzoryList').innerHTML = (groups.map((g, i) => `
-    <details class="card vzor"${needle || i < 2 ? ' open' : ''}>
-      <summary><span class="vz-stem">${esc(g.stem)} …</span><span class="tag">${g.rows.length}</span></summary>
+    <details class="card vzor${allKnown(g.rows.map(r => r.q))}"${needle || i < 2 ? ' open' : ''}>
+      ${summary(esc(g.stem) + ' …', g.rows.map(r => r.q))}
       <table class="vz-table">
-        ${g.rows.map(r => `<tr${isKnown(r.q.id) ? ' class="is-known"' : ''}>
-          <td class="vz-rest">… ${esc(r.rest)}</td>
-          <td class="vz-ans"><b>${esc(r.q.answer)}</b>${mark(r.q)}</td>
-        </tr>`).join('')}
+        ${g.rows.map(r => tr(r.q, '… ' + esc(r.rest), `<b>${esc(r.q.answer)}</b>${mark(r.q)}`)).join('')}
       </table>
     </details>`).join('') + (rest ? `<h3 class="vz-rest-title">Bez vzoru</h3>${rest}` : '')) || '<p class="muted">Nič sa nenašlo.</p>';
+}
+
+// ✅ Viem pri otázke vo vzore – bez prekreslenia (otvorené vzory ostanú otvorené)
+function vzoryKnownClick(btn) {
+  const row = btn.closest('tr');
+  const id = +row.dataset.id;
+  const ids = vzoryIds[id] || [id];
+  const k = !ids.every(isKnown);
+  settings.known = settings.known || {};
+  ids.forEach(x => { if (k) settings.known[x] = 1; else delete settings.known[x]; });
+  store.saveJSON('settings.json', settings);
+  row.classList.toggle('is-known', k);
+  btn.classList.toggle('on', k);
+  btn.innerText = (k ? '✅' : '☐') + ' Viem';
+  const box = row.closest('details');
+  const all = box.querySelectorAll('tr[data-id]').length;
+  const n = box.querySelectorAll('tr[data-id].is-known').length;
+  box.classList.toggle('all-known', n === all);
+  box.querySelector('.vz-count').innerText = (n ? `✅ ${n}/` : '') + all;
 }
 
 function setVzoryScope(id) {
