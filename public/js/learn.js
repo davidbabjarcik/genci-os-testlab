@@ -258,12 +258,21 @@ function learnTab(tab) {
   document.querySelectorAll('.learn-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.learn-pane').forEach(p => p.style.display = p.dataset.pane === tab ? 'block' : 'none');
   if (tab === 'blesk') renderBlesk();
+  if (tab === 'vzory') renderVzory();
 }
 
-function renderLearnSheet() {
+// ťahák: Zápočet 1 (T1–T4, tu v learn.js) alebo Zápočet 2 (T5–T8 + Unix1, v blesk.js)
+function renderLearnSheet(which) {
   const box = $('learnSheet');
-  if (box.dataset.ready) return;
-  box.dataset.ready = '1';
+  which = which || settings.sheet || 'z1';
+  if (box.dataset.ready === which) return;
+  box.dataset.ready = which;
+  settings.sheet = which;
+  $('sheetChips').innerHTML = [['z1', '🎓 Zápočet 1 · T1–T4'], ['z2', '🎓 Zápočet 2 · T5–T8 + Unix1']]
+    .map(([id, label]) => `<button type="button" class="chip${id === which ? ' active' : ''}" onclick="renderLearnSheet('${id}')">${label}</button>`).join('');
+  document.querySelectorAll('.tips-z1').forEach(el => el.style.display = which === 'z1' ? '' : 'none');
+  document.querySelectorAll('.tips-z2').forEach(el => el.style.display = which === 'z2' ? '' : 'none');
+  if (which === 'z2') { box.innerHTML = renderZ2Sheet(); return; }
   box.innerHTML = LEARN_TOPICS.map(t => `
     <details class="card learn-topic">
       <summary><span>${t.title}</span><span class="tag">${t.pretest}</span></summary>

@@ -228,7 +228,8 @@
   </header>
 
   <div class="learn-tabs">
-    <button data-tab="sheet" onclick="learnTab('sheet')">📋 Ťahák T1–T4</button>
+    <button data-tab="sheet" onclick="learnTab('sheet')">📋 Ťahák</button>
+    <button data-tab="vzory" onclick="learnTab('vzory')">🧩 Vzory otázok</button>
     <button data-tab="tools" onclick="learnTab('tools')">🧰 Nástroje</button>
     <button data-tab="blesk" onclick="learnTab('blesk')">⚡ Bleskovky</button>
   </div>
@@ -241,8 +242,9 @@
   </div>
 
   <div class="learn-pane" data-pane="sheet">
-    <p class="muted ai-note">🤖 Ťahák a nástroje vytvorila AI (Claude) podľa otázok a odpovedí z pretestov T1–T4. Ak sa niečo nezhoduje so Sofiou alebo manuálom, platí Sofia a manuál.</p>
-    <div class="card learn-tips">
+    <div id="sheetChips" class="chips sheet-chips"></div>
+    <p class="muted ai-note">🤖 Ťahák a nástroje vytvorila AI (Claude) podľa otázok a odpovedí z pretestov a zo zadania Unix1. Ak sa niečo nezhoduje so Sofiou alebo manuálom, platí Sofia a manuál.</p>
+    <div class="card learn-tips tips-z1">
       <strong>Ako odpovedať na pretestoch</strong>
       <ul>
         <li>Návratové hodnoty sa píšu relačným operátorom a číslom <b>bez medzier</b>: <code>&gt;=0</code>, <code>=0</code>, <code>&gt;0</code>; chyba je číslom <code>-1</code>.</li>
@@ -251,7 +253,29 @@
         <li>Prvý parameter read/write/lseek (deskriptor súboru) získame službou <code>open()</code>.</li>
       </ul>
     </div>
+    <div class="card learn-tips tips-z2" style="display:none">
+      <strong>Zápočet 2 v skratke</strong>
+      <ul>
+        <li>Všetky mechanizmy (rúry, signály, zdieľaná pamäť, semafory) patria do kategórie <code>ipc</code>.</li>
+        <li>Prvý parameter <code>shmat/shmctl</code> získame z <code>shmget</code>, <code>semctl/semop</code> zo <code>semget</code>, <code>bind/listen/accept</code> zo <code>socket</code>.</li>
+        <li>Nová sada / segment: <code>IPC_CREAT|IPC_EXCL</code> (bez medzier), neverejné: <code>IPC_PRIVATE</code>, jednoznačný kľúč: <code>ftok</code>, zrušenie: <code>IPC_RMID</code>.</li>
+        <li>Semafory: <b>P</b> = <code>sem_op &lt; 0</code>, <b>V</b> = <code>sem_op &gt; 0</code>. Sokety: server <b>5241</b>, klient <b>53</b>.</li>
+      </ul>
+    </div>
     <div id="learnSheet"></div>
+  </div>
+
+  <div class="learn-pane" data-pane="vzory" style="display:none">
+    <p class="muted ai-note">Otázky, ktoré začínajú rovnako (napr. „Uveďte službu jadra, ktorou …“), sú spolu: hore spoločný začiatok, pod ním pokračovania a odpovede – dá sa to rovno prepísať do zošita.
+      Zoskupenie spravila 🤖 AI podľa textu otázok. 🤖 = otázka vytvorená AI, 📚 = nebola v preteste.</p>
+    <div class="card">
+      <div id="vzoryChips" class="chips"></div>
+      <input id="vzoryInput" type="text" autocomplete="off" placeholder="Hľadať vo vzoroch (napr. služba jadra, semget, návratová)" oninput="renderVzory()">
+      <div class="vz-bar"><span id="vzoryInfo" class="muted"></span>
+        <span><button type="button" class="chip" onclick="vzoryToggleAll(true)">Rozbaliť všetko</button>
+        <button type="button" class="chip" onclick="vzoryToggleAll(false)">Zbaliť</button></span></div>
+    </div>
+    <div id="vzoryList"></div>
   </div>
 
   <div class="learn-pane" data-pane="tools" style="display:none">
@@ -339,5 +363,6 @@
 <script src="js/script.js"></script>
 <script src="js/learn.js"></script>
 <script src="js/blesk.js"></script>
+<script src="js/vzory.js"></script>
 </body>
 </html>

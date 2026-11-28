@@ -147,6 +147,33 @@ input[type="text"]:focus, select:focus { outline: none; border-color: var(--prim
 .filter-row #countSelect { margin-top: 2px; }
 .tag-out { background: rgba(148, 163, 184, 0.15); border-color: var(--muted); }
 
+/* ===== ŤAHÁK Z2 & VZORY ===== */
+.sheet-chips { margin-bottom: 12px; }
+.z2-body { padding: 0 24px; }
+.vzor { padding: 0; overflow: hidden; }
+.vzor summary {
+  cursor: pointer; padding: 14px 20px; display: flex; gap: 12px; align-items: center; list-style: none; font-weight: 600;
+}
+.vzor summary::-webkit-details-marker { display: none; }
+.vzor summary::before { content: '▸'; color: var(--muted); }
+.vzor[open] summary::before { content: '▾'; }
+.vz-stem { flex: 1; line-height: 1.4; }
+.vzor[open] summary { border-bottom: 1px solid var(--border); }
+.vz-table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+.vz-table td { padding: 7px 20px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
+.vz-table tr:last-child td { border-bottom: none; }
+.vz-rest { color: var(--text); }
+.vz-ans { width: 32%; font-family: ui-monospace, Consolas, monospace; color: var(--secondary); word-break: break-word; }
+.vz-table tr.is-known td { opacity: .55; }
+.vz-src { font-size: 0.8em; }
+.vz-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#vzoryInput { margin-top: 12px; }
+@media (max-width: 600px) {
+  .vz-table td { display: block; padding: 4px 16px; border-bottom: none; }
+  .vz-table tr { display: block; border-bottom: 1px solid var(--border); padding: 6px 0; }
+  .vz-ans { width: auto; }
+}
+
 /* ===== VIEM ===== */
 .card-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .known-btn {

@@ -187,7 +187,7 @@ function renderBlesk() {
 
 // spoločné vykreslenie ťaháka (rovnaký vzhľad ako v learn.js)
 function sheetHtml(t) {
-  return `<div class="blesk-topic"><h4>${t.title}</h4><p class="learn-intro">${t.intro}</p>
+  return `<div class="blesk-topic">${t.title ? `<h4>${t.title}</h4>` : ''}<p class="learn-intro">${t.intro}</p>
     ${t.items.map(it => `
       <div class="learn-item">
         <h4>${it.name}</h4>
@@ -288,3 +288,71 @@ document.addEventListener('keydown', (e) => {
   else if (cards.revealed && (e.key === '2' || e.key === 'ArrowRight')) cardsGrade(true);
   else if (cards.revealed && (e.key === '1' || e.key === 'ArrowLeft')) cardsGrade(false);
 });
+
+// =======================
+// ŤAHÁK ZÁPOČET 2 (T5–T8 + zadanie Unix1)
+// =======================
+const UNIX1_TOPIC = {
+  id: 'unix1', title: '🧩 Zadanie Unix1 – ako to celé spolu súvisí', pretest: 'U1',
+  intro: 'Slovo putuje reťazou procesov a každý mu pridá svoju <b>značku</b>. Píšeš P1, P2, T, D, Serv2 a <b>Zadanie</b> (+ makefile); Pr, S a Serv1 sa dodajú pri kontrole.',
+  items: [
+    {
+      name: 'Tok slova', sig: 'p1.txt → P1 ┐\n            ├→ rúra R1 → Pr → rúra R2 → T → SM1 (S1) → S → SM2 (S2) → D → TCP Serv1 → UDP Serv2 → serv2.txt\np2.txt → P2 ┘',
+      about: 'max. dĺžka slova <b>150</b> znakov (zdieľaná pamäť teda aspoň 151 bajtov s <code>\'\\0\'</code>)',
+      params: [], ret: [], notes: [],
+    },
+    {
+      name: 'Zadanie (hlavný program)', sig: 'zadanie <port 1> <port 2>      // port 1 = TCP Serv1, port 2 = UDP Serv2',
+      about: 'vyhradí všetky IPC zdroje a spustí všetky procesy ako <b>samostatné programy</b>',
+      params: [
+        ['pipe()', 'rúry R1, R2 – deskriptory sa po <code>fork()</code> zdedia a po <code>execve()</code> ostanú otvorené, preto stačí poslať ich čísla ako argumenty'],
+        ['shmget()', 'SM1, SM2 · <code>semget(…, 2, …)</code> – S1, S2 sú <b>dvojice</b> semafórov'],
+        ['fork() + execve()', 'každý proces; PID potomka (napr. P1 pre Pr) je návratová hodnota <code>fork()</code> v rodičovi'],
+        ['signal() + pause()', 'čaká na <code>SIGUSR1</code> „som pripravený“ od Pr, S a Serv1'],
+      ],
+      ret: [], notes: ['Na konci zrušiť zdroje: <code>shmctl(…, IPC_RMID, …)</code>, <code>semctl(…, 0, IPC_RMID)</code>.'],
+    },
+    {
+      name: 'P1, P2 a Pr (rúry + signály)', sig: 'proc_pr <pid P1> <pid P2> <čítací koniec R1> <zapisovací koniec R2>',
+      about: 'Pr pošle <code>SIGUSR1</code> (<code>kill</code>) procesu P1/P2 → ten prečíta slovo z p1.txt/p2.txt a zapíše ho do <b>R1</b>. Pr pridá značku a zapíše do <b>R2</b>.',
+      params: [], ret: [], notes: ['P1/P2: <code>signal(SIGUSR1, obsluha)</code>, v obsluhe <code>read</code> zo súboru a <code>write(r1, …)</code>.'],
+    },
+    {
+      name: 'Semafory S1, S2 (štafeta)', sig: 'S1[0] – riadi sa ním T (smie zapisovať do SM1)     S1[1] – riadi sa ním S (smie čítať zo SM1)\nS2[0] – riadi sa ním S (smie zapisovať do SM2)     S2[1] – riadi sa ním D (smie čítať zo SM2)\n\nzačiatok:  S1[0] = 1 (zelená)   S1[1] = 0 (červená)          // semctl(…, SETVAL, …)\nT:  P na S1[0] (sem_op = -1) → zapíše do SM1 → V na S1[1] (sem_op = +1)\nS:  P na S1[1] (sem_op = -1) → prečíta SM1   → V na S1[0] (sem_op = +1)',
+      about: '<b>0 = červená</b> (čakaj), <b>1 = zelená</b> (môžeš). Pre S2 je to rovnaké medzi S a D.',
+      params: [], ret: [], notes: [],
+    },
+    {
+      name: 'D, Serv1, Serv2 (sokety)', sig: 'D (TCP klient):      socket(PF_INET, SOCK_STREAM, 0) → connect → write\nServ1 (TCP server):  socket → bind → listen → accept → read      … pošle ďalej sendto na Serv2\nServ2 (UDP server):  socket(PF_INET, SOCK_DGRAM, 0) → bind → recvfrom → zápis do serv2.txt',
+      about: 'adresa <b>127.0.0.1</b> (nie „localhost“) do <code>sin_addr</code> (napr. <code>inet_addr</code>), port do <code>sin_port</code> cez <code>htons(atoi(argv[…]))</code>',
+      params: [], ret: [], notes: [],
+    },
+    {
+      name: 'makefile a odovzdanie', sig: 'all: zadanie proc_p1 proc_p2 proc_t proc_d proc_serv2\n\nproc_p1: proc_p1.cpp\n\tg++ proc_p1.cpp -o proc_p1',
+      about: 'zostaví sa príkazom <code>make</code>; zdrojáky + makefile zbaliť do <code>*.tar.gz</code>; vyhodnocuje sa súbor <b>serv2.txt</b>',
+      params: [], ret: [], notes: ['Pozor na paralelné prostredie – synchronizácia, aby sa procesy „nepredbiehali“.'],
+    },
+  ],
+};
+
+// otázky na precvičenie témy Zápočtu 2: pretest + praktické AI úlohy k nemu; pre Unix1 jeho AI otázky
+function z2Pool(code) {
+  if (code === 'U1') return allQuestions.filter(isUnix1);
+  return allQuestions.filter(q => catsOf(q).includes(code));
+}
+
+function practiceZ2(code) {
+  const pool = z2Pool(code);
+  if (!pool.length) return toast('K tejto téme nie sú otázky');
+  testQuestions = shuffle(pool);
+  initTest('Učenie – Zápočet 2 · ' + (code === 'U1' ? 'Unix1' : code));
+}
+
+function renderZ2Sheet() {
+  return [...WEEK_TOPICS, UNIX1_TOPIC].map(t => `
+    <details class="card learn-topic">
+      <summary><span>${t.title}</span><span class="tag">${t.pretest === 'U1' ? '🤖 Unix1' : t.pretest}</span></summary>
+      <div class="z2-body">${sheetHtml({ ...t, title: '' })}</div>
+      <button class="btn-primary learn-practice" onclick="practiceZ2('${t.pretest}')">🎯 Precvičiť túto tému (${z2Pool(t.pretest).length} otázok)</button>
+    </details>`).join('');
+}
