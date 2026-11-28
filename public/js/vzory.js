@@ -3,7 +3,7 @@
 // zoskupené: spoločný začiatok + zoznam pokračovaní s odpoveďami (na prepis do zošita)
 // =======================
 
-const VZORY_SCOPES = [['z1', '🎓 Zápočet 1 · T1–T4'], ['z2', '🎓 Zápočet 2 · T5–T8 + Unix1'], ['all', 'Všetko']];
+const VZORY_SCOPES = [['z1', '🎓 Zápočet 1 · T1–T4'], ['z2', '🎓 Zápočet 2 · T5–T8'], ['all', 'Všetko']];
 const VZORY_MIN = 3;          // skupina = aspoň 3 otázky
 const VZORY_KEY_WORDS = 3;    // otázky sa zoskupujú podľa prvých 3 slov
 
@@ -22,8 +22,11 @@ const vzorNorm = (w) => stripDiacritics(w.toLowerCase()).replace(/[^\w|<>=!()]/g
 
 function vzoryGroups(scopeId, needle) {
   const scope = allScopes().find(s => s.id === scopeId) || SCOPES[0];
-  // ukážky kódu, výpisy a číselné varianty praktických úloh nie sú „vzor vety“ – tie sú v praktických úlohách
-  const qs = allQuestions.filter(q => scope.test(q) && !/\n/.test(q.q.trim()) && !isPrax(q))
+  // 🤖 AI otázky (copymaster, Unix1, praktické IPC) sem nepatria – len otázky z pretestov a gencisearch
+  const inScope = allQuestions.filter(q => scope.test(q) && !isAI(q));
+  // ukážky kódu, výpisy a číselné varianty praktických úloh nie sú „vzor vety“ – idú dole medzi praktické
+  const isVeta = (q) => !/\n/.test(q.q.trim()) && !isPrax(q);
+  const qs = inScope.filter(isVeta)
     .map(q => ({ q, words: vzorText(q).split(' ') }))
     .filter(it => it.words.length > VZORY_KEY_WORDS);
   // 1. kolo: podľa prvých 3 slov; čo ostane bez skupiny, 2. kolo: podľa prvých 2 slov
@@ -43,6 +46,7 @@ function vzoryGroups(scopeId, needle) {
     }
   }
   const groups = [];
+  const grouped = new Set();
   for (const { kw, items } of buckets) {
     // najdlhší spoločný začiatok (po slovách)
     let n = kw;
@@ -62,17 +66,38 @@ function vzoryGroups(scopeId, needle) {
     rows.sort((a, b) => a.rest.localeCompare(b.rest, 'sk'));
     if (rows.length < VZORY_MIN) continue;
     groups.push({ stem, rows });
+    items.forEach(it => grouped.add(it.q.id));
   }
   groups.sort((a, b) => b.rows.length - a.rows.length);
-  if (!needle) return groups;
+
+  // otázky bez vzoru: vety, ktoré nemajú skupinu, a zvlášť praktické úlohy (výpočty, ukážky kódu)
+  const once = (list) => {
+    const seen = new Set();
+    return list.filter(q => {
+      const k = vzorNorm(vzorText(q)) + '→' + vzorNorm(q.answer);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  };
+  const sortText = (a, b) => vzorText(a).localeCompare(vzorText(b), 'sk');
+  let singles = once(inScope.filter(q => isVeta(q) && !grouped.has(q.id))).sort(sortText);
+  let prax = once(inScope.filter(q => !isVeta(q))).sort(sortText);
+
+  if (!needle) return { groups, singles, prax };
   const nd = stripDiacritics(needle.toLowerCase());
-  return groups
-    .map(g => {
-      if (stripDiacritics(g.stem.toLowerCase()).includes(nd)) return g;
-      const rows = g.rows.filter(r => stripDiacritics((r.rest + ' ' + r.q.answer).toLowerCase()).includes(nd));
-      return rows.length ? { ...g, rows } : null;
-    })
-    .filter(Boolean);
+  const hit = (s) => stripDiacritics(s.toLowerCase()).includes(nd);
+  return {
+    groups: groups
+      .map(g => {
+        if (hit(g.stem)) return g;
+        const rows = g.rows.filter(r => hit(r.rest + ' ' + r.q.answer));
+        return rows.length ? { ...g, rows } : null;
+      })
+      .filter(Boolean),
+    singles: singles.filter(q => hit(q.q + ' ' + q.answer)),
+    prax: prax.filter(q => hit(q.q + ' ' + q.answer)),
+  };
 }
 
 function renderVzory() {
@@ -80,12 +105,25 @@ function renderVzory() {
   $('vzoryChips').innerHTML = VZORY_SCOPES.map(([id, label]) =>
     `<button type="button" class="chip${id === scopeId ? ' active' : ''}" onclick="setVzoryScope('${id}')">${label}</button>`).join('');
   const needle = $('vzoryInput').value.trim();
-  const groups = vzoryGroups(scopeId, needle);
+  const { groups, singles, prax } = vzoryGroups(scopeId, needle);
   const total = groups.reduce((s, g) => s + g.rows.length, 0);
-  $('vzoryInfo').innerText = `${groups.length} vzorov · ${total} otázok`;
-  const mark = (q) => isAI(q) ? ' <span class="vz-src" title="vytvorené AI – neoficiálne">🤖</span>'
-    : (sourceOf(q) === 'out' ? ' <span class="vz-src" title="nebola v preteste">📚</span>' : '');
-  $('vzoryList').innerHTML = groups.map((g, i) => `
+  $('vzoryInfo').innerText = `${groups.length} vzorov · ${total} otázok vo vzoroch · ${singles.length + prax.length} bez vzoru`;
+  const mark = (q) => sourceOf(q) === 'out' ? ' <span class="vz-src" title="nebola v preteste">📚</span>' : '';
+  const known = (q) => isKnown(q.id) ? ' class="is-known"' : '';
+  // otázky bez vzoru: celý text otázky (aj s ukážkou kódu) a odpoveď
+  const listSection = (title, list, mono) => list.length ? `
+    <details class="card vzor vzor-rest"${needle ? ' open' : ''}>
+      <summary><span class="vz-stem">${title}</span><span class="tag">${list.length}</span></summary>
+      <table class="vz-table">
+        ${list.map(q => `<tr${known(q)}>
+          <td class="vz-rest${mono && /\n/.test(q.q) ? ' vz-code' : ''}">${esc(mono ? q.q : vzorText(q))}</td>
+          <td class="vz-ans"><b>${esc(q.answer)}</b>${mark(q)}</td>
+        </tr>`).join('')}
+      </table>
+    </details>` : '';
+  const rest = listSection('📄 Ostatné otázky – bez vzoru', singles, false) +
+    listSection('🧮 Praktické úlohy – výpočty a ukážky kódu', prax, true);
+  $('vzoryList').innerHTML = (groups.map((g, i) => `
     <details class="card vzor"${needle || i < 2 ? ' open' : ''}>
       <summary><span class="vz-stem">${esc(g.stem)} …</span><span class="tag">${g.rows.length}</span></summary>
       <table class="vz-table">
@@ -94,7 +132,7 @@ function renderVzory() {
           <td class="vz-ans"><b>${esc(r.q.answer)}</b>${mark(r.q)}</td>
         </tr>`).join('')}
       </table>
-    </details>`).join('') || '<p class="muted">Nič sa nenašlo.</p>';
+    </details>`).join('') + (rest ? `<h3 class="vz-rest-title">Bez vzoru</h3>${rest}` : '')) || '<p class="muted">Nič sa nenašlo.</p>';
 }
 
 function setVzoryScope(id) {
