@@ -365,6 +365,63 @@ function toggleTheme() {
   store.saveJSON('settings.json', settings);
 }
 
+// =======================
+// ZÁLOHA – export / import skóre do .json
+// =======================
+const BACKUP_KIND = 'genci-testlab-backup';
+
+async function exportData() {
+  let version = 'web';
+  try { if (window.api && window.api.getVersion) version = await window.api.getVersion(); } catch { }
+  const data = {
+    kind: BACKUP_KIND, version, exported: new Date().toISOString(),
+    history, wrong: wrongIds, favorites: favoriteIds, known: settings.known || {},
+    settings: { theme: settings.theme, ignoreDiacritics: settings.ignoreDiacritics, filter: settings.filter },
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `genci-testlab-skore-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast(`Exportované: ${history.length} testov · ${Object.keys(settings.known || {}).length} viem · ${wrongIds.length} zlých · ${favoriteIds.length} obľúbených`);
+}
+
+// import pridá zálohu k tomu, čo už máš (nič sa nezmaže); testy s rovnakým id sa nezdvojia
+async function importData(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  let d;
+  try { d = JSON.parse(await file.text()); } catch { d = null; }
+  if (!d || d.kind !== BACKUP_KIND) { toast('Toto nie je záloha z Genči OS TestLab'); return; }
+  const hist = Array.isArray(d.history) ? d.history.filter(t => t && typeof t === 'object') : [];
+  const ids = (list) => (Array.isArray(list) ? list : []).filter(id => byId.has(id));
+  const known = Object.keys(d.known || {}).map(Number).filter(id => byId.has(id));
+  if (!(await askConfirm(`Importovať zálohu (${hist.length} testov, ${known.length} viem, ${ids(d.wrong).length} zlých, ${ids(d.favorites).length} obľúbených)? Pridá sa k tomu, čo už máš – nič sa nezmaže.`))) return;
+
+  const haveTest = new Set(history.map(t => t.id));
+  const newTests = hist.filter(t => !haveTest.has(t.id));
+  history = history.concat(newTests).sort((a, b) => (a.id > b.id) - (a.id < b.id));
+  wrongIds = [...new Set(wrongIds.concat(ids(d.wrong)))];
+  favoriteIds = [...new Set(favoriteIds.concat(ids(d.favorites)))];
+  settings.known = settings.known || {};
+  const knownBefore = Object.keys(settings.known).length;
+  known.forEach(id => settings.known[id] = 1);
+  await Promise.all([
+    store.saveJSON('history.json', history),
+    store.saveJSON('wrong.json', wrongIds),
+    store.saveJSON('favorites.json', favoriteIds),
+    store.saveJSON('settings.json', settings),
+  ]);
+  toast(`Importované: +${newTests.length} testov · +${Object.keys(settings.known).length - knownBefore} viem`);
+  onPoolChange();
+  updateCounts();
+  renderHistory();
+}
+
 function saveCheckSettings() {
   settings.ignoreDiacritics = $('ignoreDiacritics').checked;
   store.saveJSON('settings.json', settings);

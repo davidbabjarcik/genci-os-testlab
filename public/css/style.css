@@ -263,6 +263,9 @@ input[type="text"]:focus, select:focus { outline: none; border-color: var(--prim
 /* ===== SETTINGS ===== */
 .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
 .setting-row input[type="checkbox"] { width: 22px; height: 22px; }
+.backup-row { gap: 12px; flex-wrap: wrap; }
+.backup-row small { display: inline-block; margin-top: 4px; line-height: 1.4; }
+.backup-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .about p { color: var(--muted); line-height: 1.6; margin-bottom: 0; }
 
 .source { text-align: center; color: var(--muted); font-size: 0.85rem; padding-bottom: 12px; }

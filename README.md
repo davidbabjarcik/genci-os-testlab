@@ -30,6 +30,7 @@ Otázky a odpovede pochádzajú z **[https://gencisearch.surge.sh/](https://genc
 - 📋 **Ťahák pre Zápočet 2** (Učenie → Ťahák → Zápočet 2): rúry a signály, zdieľaná pamäť, semafory, sokety a zhrnutie zadania Unix1 (tok slova, semafory S1/S2, sokety, makefile)
 - 🧩 **Vzory otázok** (Učenie → Vzory otázok): otázky s rovnakým začiatkom spolu – napr. „Uveďte službu jadra, ktorou …“ a pod tým všetky pokračovania s odpoveďami; na prepis do zošita
 - ✅ **Viem** – v hľadaní si pri otázke zaklikneš, že ju vieš (spoločné s kartičkami v bleskovkách); hľadanie sa dá filtrovať Všetky / Ešte neviem / Viem
+- 💾 **Záloha skóre** – v Nastaveniach export a import .json (história testov, Viem, zlé a obľúbené otázky); import pridá zálohu k tomu, čo už máš
   a na úvodnej obrazovke môžeš z testov **vynechať, čo už vieš**
 - 🧮 **Praktické IPC úlohy** (🤖 AI, 39): rúry, fork, signály, zdieľaná pamäť, semafory, sokety – odpovede overené spustením v Linuxe
 - 📘 **Učenie na zápočet** – ťahák služieb z T1–T4 (hlavičky, parametre, návratové hodnoty tak, ako ich chcú pretesty) s precvičovaním po témach

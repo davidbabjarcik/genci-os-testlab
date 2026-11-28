@@ -182,6 +182,16 @@
     <input type="checkbox" id="ignoreDiacritics" onchange="saveCheckSettings()">
   </div>
 
+  <div class="card setting-row backup-row">
+    <span>Záloha skóre<br><small class="muted">história testov, ✅ Viem, ❌ zlé a ⭐ obľúbené otázky v jednom .json súbore –
+      prenesieš si ich do inej verzie alebo na iný počítač</small></span>
+    <span class="backup-btns">
+      <button class="toggle-btn" onclick="exportData()">⬇️ Exportovať</button>
+      <button class="toggle-btn" onclick="$('importFile').click()">⬆️ Importovať</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden onchange="importData(this)">
+    </span>
+  </div>
+
   <div class="card about">
     <strong>O aplikácii · <span class="app-version"></span></strong>
     <p>Offline pomôcka na učenie. Otázky a odpovede pochádzajú z
