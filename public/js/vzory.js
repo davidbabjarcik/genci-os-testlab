@@ -4,7 +4,8 @@
 // =======================
 
 const VZORY_SCOPES = [['z1', '🎓 Zápočet 1 · T1–T4'], ['z2', '🎓 Zápočet 2 · T5–T8'], ['all', 'Všetko']];
-const VZORY_MIN = 3;          // skupina = aspoň 3 otázky
+const VZORY_MIN = 3;          // skupina = aspoň 3 otázky …
+const VZORY_PAIR_WORDS = 4;   // … alebo 2 otázky so spoločným začiatkom aspoň 4 slov
 const VZORY_KEY_WORDS = 3;    // otázky sa zoskupujú podľa prvých 3 slov
 
 // text otázky bez poznámok v zátvorkách, URL a odkazov na manuál – len jadro vety
@@ -41,7 +42,8 @@ function vzoryGroups(scopeId, needle) {
     }
     left = [];
     for (const items of byKey.values()) {
-      if (items.length >= VZORY_MIN) buckets.push({ kw, items });
+      const min = kw === VZORY_KEY_WORDS ? 2 : VZORY_MIN;
+      if (items.length >= min) buckets.push({ kw, items });
       else left.push(...items);
     }
   }
@@ -64,7 +66,7 @@ function vzoryGroups(scopeId, needle) {
       rows.push({ rest, q: it.q });
     }
     rows.sort((a, b) => a.rest.localeCompare(b.rest, 'sk'));
-    if (rows.length < VZORY_MIN) continue;
+    if (rows.length < 2 || (rows.length < VZORY_MIN && n < VZORY_PAIR_WORDS)) continue;
     groups.push({ stem, rows });
     items.forEach(it => grouped.add(it.q.id));
   }
