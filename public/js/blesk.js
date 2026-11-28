@@ -337,8 +337,8 @@ const UNIX1_TOPIC = {
 
 // otázky na precvičenie témy Zápočtu 2: pretest + praktické AI úlohy k nemu; pre Unix1 jeho AI otázky
 function z2Pool(code) {
-  if (code === 'U1') return allQuestions.filter(isUnix1);
-  return allQuestions.filter(q => catsOf(q).includes(code));
+  // len otázky z pretestov a gencisearch – bez 🤖 AI otázok
+  return allQuestions.filter(q => catsOf(q).includes(code) && !isAI(q));
 }
 
 function practiceZ2(code) {
@@ -349,7 +349,7 @@ function practiceZ2(code) {
 }
 
 function renderZ2Sheet() {
-  return [...WEEK_TOPICS, UNIX1_TOPIC].map(t => `
+  return WEEK_TOPICS.map(t => `
     <details class="card learn-topic">
       <summary><span>${t.title}</span><span class="tag">${t.pretest === 'U1' ? '🤖 Unix1' : t.pretest}</span></summary>
       <div class="z2-body">${sheetHtml({ ...t, title: '' })}</div>
